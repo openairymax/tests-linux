@@ -26,17 +26,21 @@ License: GPL-2.0-only
 | `ci.md` | CI 流水线设计 | 1.0.1 |
 | `coverage.md` | 代码覆盖率统计 | 1.0.1 |
 
-## 测试清单（0.1.1）
+## 测试清单（当前）
 
-| 测试 | 类型 | 入口 | 状态 |
-|------|------|------|------|
-| `test_ipc_magic` | unit | `unit/test_ipc_magic.c` | ✅ 可编译 |
+四个用例均由 `unit/CMakeLists.txt` 注册为独立 CTest 目标，共用 `unit/airy_test.h` 的断言与汇总：
 
-## 测试清单（1.0.1 计划）
+| 测试 | 类型 | 入口 | 验证对象 |
+|------|------|------|----------|
+| `test_ipc_magic` | unit | `unit/test_ipc_magic.c` | [SC] `ipc.h` + `security_types.h`（magic/消息头/Badge/权限位） |
+| `test_log_ring_uapi` | unit | `unit/test_log_ring_uapi.c` | [SC] `log_types.h` + `log_ring.h`（128B 记录/共享头索引/ioctl 编码） |
+| `test_superv_uapi` | unit | `unit/test_superv_uapi.c` | [SC] `superv.h`（故障通道/事件布局/裁决枚举） |
+| `test_error_codes` | unit | `unit/test_error_codes.c` | [SC] `error.h`（错误码子空间/故障码分段） |
+
+## 测试清单（后续计划）
 
 | 测试 | 类型 | 入口 | 计划 |
 |------|------|------|------|
-| `test_error_codes` | unit | `unit/test_error_codes.c` | 1.0.1 |
 | `test_cognition_types` | unit | `unit/test_cognition_types.c` | 1.0.1 |
 | `test_memory_types` | unit | `unit/test_memory_types.c` | 1.0.1 |
 | `test_lsm_types` | unit | `unit/test_lsm_types.c` | 1.0.1 |

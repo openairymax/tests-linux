@@ -106,9 +106,9 @@ CI 流水线将在特权容器中运行集成测试。
 
 ## 8. 当前实现状态
 
-0.1.1 版本中集成测试仅作为设计占位：
+集成测试尚未落地，当前仓库只有单元测试层：
 
-- ✅ `unit/test_ipc_magic` 已实现（单元测试层）
+- ✅ `unit/` 四个 [SC] 契约用例已实现（`test_ipc_magic` / `test_log_ring_uapi` / `test_superv_uapi` / `test_error_codes`），由 CTest 注册
 - ⏳ `integration/` 子目录与全部 `itest_*` 尚未实现（1.0.1）
 - ⏳ CI 特权容器环境尚未配置（1.0.1）
 
