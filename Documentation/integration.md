@@ -1,9 +1,9 @@
 # 集成测试设计
 
 > **子仓**：`tests-linux/`
-> **组件**：`integration/`（规划中，本文件为设计占位）
+> **组件**：`integration/`（尚未落地；0.0.5 只有 `unit/`）
 > **[SC] 依赖**：`kernel/include/uapi/linux/airymax/*.h`
-> **协同组件**：`kernel/`、`security/`、`memory/`、`cognition/`、`services/`
+> **协同组件**：`kernel/`、`system/`、`cloudnative/`
 > **设计文档**：`docs/docs-linux/10-architecture/07-directory-structure.md` §4.8
 
 Copyright (c) 2025-2026 SPHARX Ltd. All Rights Reserved.
@@ -14,106 +14,92 @@ License: GPL-2.0-only
 
 ## 1. 设计目标
 
-集成测试验证内核模块与用户态组件的端到端协作，覆盖：
+集成测试要回答单元测试回答不了的三件事：
 
-- LSM 注册与 Capability 检查（`security/airy_lsm/`）
-- MemoryRovol L1 分配/释放（`memory/memoryrovol/`）
-- CoreLoopThree kthread 启停（`cognition/coreloopthree/`）
-- macro_d daemon 故障裁决（`services/daemons/macro_d/`）
-- airymaxmon 状态读取（`system/monitoring/`）
+1. 内核真的发布了某个观测节点；
+2. 节点的权限与字段和契约一致；
+3. 用户态工具读同一节点得出的结论与节点本身一致。
 
-集成测试需要 root 权限（加载内核模块）。
+这三条都需要特权环境与真实镜像内的节点。0.0.5 不另建一套跑不出
+结论的集成测试，而是把它们分别落在门禁上：
 
-## 2. 测试矩阵
+| 断言 | 门禁 |
+|------|------|
+| 节点名、权限与字段 | `kernel-obs`、`kernel-debugfs` |
+| 计量节点可读可解析 | `mem-obs`、`token-obs` |
+| 认知三相数据面与守卫 | `cognition-flow`、`cognition-thinkdual` |
+| 单元用例真实执行 | `tests-linux` |
 
-| 测试 | 入口 | 依赖 | 状态 |
-|------|------|------|------|
-| `itest_lsm_register` | `integration/itest_lsm_register.c` | `security/airy_lsm.ko` | ⏳ 1.0.1 |
-| `itest_mr_l1_alloc` | `integration/itest_mr_l1_alloc.c` | `memory/airy_mr_l1.ko` | ⏳ 1.0.1 |
-| `itest_clt_kthread` | `integration/itest_clt_kthread.c` | `cognition/airy_clt.ko` | ⏳ 1.0.1 |
-| `itest_macro_d_eventfd` | `integration/itest_macro_d_eventfd.c` | `services/macro_d` + eventfd | ⏳ 1.0.1 |
-| `itest_airymaxmon_status` | `integration/itest_airymaxmon_status.c` | `system/airymaxmon` | ⏳ 1.0.1 |
-| `itest_agentctl_magic` | `integration/itest_agentctl_magic.c` | `cloudnative/agentctl` | ⏳ 1.0.1 |
+## 2. 测试矩阵（0.0.5）
 
-## 3. 测试流程
+| 层 | 入口 | 覆盖对象 | 状态 |
+|----|------|----------|------|
+| 单元 | `unit/test_ipc_magic` | A-IPC 头 magic 与长度 | 已实现 |
+| 单元 | `unit/test_log_ring_uapi` | 日志环契约 | 已实现 |
+| 单元 | `unit/test_superv_uapi` | 监督面契约 | 已实现 |
+| 单元 | `unit/test_error_codes` | 故障码取值 | 已实现 |
+| 集成 | `integration/` | — | 未落地（目录不存在） |
 
-每个集成测试遵循统一流程：
+## 3. 集成层为何尚未落地
 
-1. **前置条件检查**：内核模块是否加载，daemon 是否运行
-2. **触发动作**：加载模块、启动 daemon、发送事件
-3. **状态验证**：读取 `/proc/airy/status`，断言关键字段
-4. **清理**：卸载模块、停止 daemon
+`integration/` 需要三件事同时成立，缺任一条都会写成「跑不出结论
+却记绿」的测试：
 
-示例（`itest_clt_kthread.c` 草案）：
+1. **特权环境**：加载模块、挂真实 `/proc/airy` 与 `/sys/airy`；
+2. **同批签名**：被测模块与镜像内核同批构建并签名（见
+   `module-signature` 门禁）；
+3. **注入通道**：0.0.5 的观测面全部是只读 0444，没有
+   `/proc/airy/inject` 这类注入节点。没有注入就只能验证「读得到」，
+   验证不了故障裁决。
 
-```c
-/* 1. 加载 airy_clt.ko */
-system("insmod cognition/coreloopthree/airy_clt.ko");
+因此故障裁决面由内核侧 KUnit（`kernel-kunit`、`kernel-obs`）承担，
+不在 `tests-linux/` 内重复一套加载真实模块的测试。
 
-/* 2. 等待 kthread 启动 */
-sleep(2);
+## 4. 用例注册
 
-/* 3. 读取 /proc/airy/status 验证 loop_count > 0 */
-FILE *fp = fopen("/proc/airy/status", "r");
-/* ... 解析 loop_count ... */
-assert(loop_count > 0);
-
-/* 4. 卸载模块 */
-system("rmmod airy_clt");
-```
-
-## 4. CTest 集成
-
-集成测试通过 `add_test()` 注册，但需要 `ROOT` 权限标签：
+单元用例以 `add_test()` 注册，构建目录固定在源码树外：
 
 ```cmake
-add_test(
-    NAME itest_clt_kthread
-    COMMAND sudo -E itest_clt_kthread
-)
-set_tests_properties(itest_clt_kthread
-    PROPERTIES
-        LABELS "integration;kernel;cognition"
-)
+add_test(NAME test_ipc_magic COMMAND test_ipc_magic)
+set_tests_properties(test_ipc_magic PROPERTIES LABELS "unit")
 ```
 
-CI 流水线将在特权容器中运行集成测试。
+门禁 `tests-linux` 先 `headers_install` 导出 UAPI 头，再以
+`-DAIRY_HDR_ROOT=…` 出树构建，最后要求四个契约用例全部在 CTest 下
+真实执行。
 
 ## 5. 测试环境
 
-| 环境 | 用途 | 内核版本 |
-|------|------|----------|
-| 本地开发机 | 快速验证 | OLK 6.6 / 主线 6.6+ |
-| CI 容器（特权） | 自动化集成测试 | openEuler 24.03 LTS |
-| QEMU 虚拟机 | 内核崩溃恢复测试 | 主线 6.6+ |
+| 环境 | 用途 | 说明 |
+|------|------|------|
+| 开发机 | 快速单测 | 任一带 glibc 的 Linux |
+| GitHub 流水线 | 出树构建、ctest 与门禁 | 标准 openEuler 容器 |
+| QEMU | 内核启动与节点可见性 | x86_64 / aarch64 / riscv64 |
 
-## 6. 故障注入
+## 6. 与故障注入的关系
 
-集成测试使用以下故障注入机制：
-
-| 故障类型 | 注入方式 | 验证目标 |
-|----------|----------|----------|
-| Capability 伪造 | 写入非法 badge 到 `/proc/airy/inject` | macro_d 触发 TERMINATE |
-| IPC 超时 | 阻塞 kthread 唤醒 | macro_d 触发 DEGRADE |
-| 内存泄漏 | 不调用 `airy_mr_l1_free()` | airymaxmon 显示 fault_count++ |
+0.0.5 不做故障注入：观测面是只读的，写入口只有各 `/dev/airy_*` 的
+ioctl 与系统调用，而它们校验的参数面属于 `kernel-policy` 门禁。注入
+通道要等特权测试环境落地后与集成层一起设计，不预先放一个写节点。
 
 ## 7. IRON-9 同源关系
 
 | 层级 | 实体 | 说明 |
 |------|------|------|
 | `[SC]` | 全部 [SC] 头文件 | 跨内核/用户态共享 |
-| `[IND]` | 集成测试实现 | agent-linux 专属 |
+| `[IND]` | 测试实现 | agent-linux 专属 |
 
 ## 8. 当前实现状态
 
-集成测试尚未落地，当前仓库只有单元测试层：
+- 已实现：`unit/` 的四个契约用例，由门禁 `tests-linux` 构建并全跑
+- 未落地：`integration/` 子目录与加载真实模块的用例
+- 未落地：特权测试容器与注入通道
 
-- ✅ `unit/` 四个 [SC] 契约用例已实现（`test_ipc_magic` / `test_log_ring_uapi` / `test_superv_uapi` / `test_error_codes`），由 CTest 注册
-- ⏳ `integration/` 子目录与全部 `itest_*` 尚未实现（1.0.1）
-- ⏳ CI 特权容器环境尚未配置（1.0.1）
+本文第 3 节之后的矩阵与流程描述的是集成层落地后的形态，不是现状。
 
 ## 9. 变更历史
 
 | 版本 | 日期 | 变更 |
 |------|------|------|
 | 0.1.1 | 2026-07-20 | 初始设计文档；测试矩阵与流程草案 |
+| 0.0.5 | 2026-12-12 | 去掉指向不存在模块与被删内核侧循环的用例；写明集成层未落地的判据 |
