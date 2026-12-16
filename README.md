@@ -48,9 +48,7 @@ tests-linux/
 ├── README_zh.md        # Chinese translation
 ├── LICENSE             # AGPL-3.0 + Apache-2.0 dual license
 ├── NOTICE              # Copyright, trademark and third-party notices
-├── .gitignore
-└── .github/
-    └── README.md       # GitHub automation for this leaf repo
+└── .gitignore
 ```
 
 Design documents and reference distribution specifications are maintained in the
@@ -68,7 +66,8 @@ The test suites are consumed by management-repository workflows (each ≤ 2 jobs
 | `release.yml` | `build-and-sign` (SBOM scan of `tests-linux/`) + `publish-release` | Release tag |
 
 Language-level CI (test harness lint, TAP parsers, fixture validation) is
-delegated to this leaf repository's own `.github/workflows/`.
+now centralized in the management repository under `ci/suites/tests-linux/`
+(workflows in `.github/workflows/`).
 
 ## Development Guide
 

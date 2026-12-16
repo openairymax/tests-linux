@@ -133,7 +133,7 @@ Signed-off-by: Your Name <your.email@example.com>
 
 ## 7. CI 集成
 
-CI 流水线（`.github/workflows/`）将在 PR 时自动执行：
+CI 流水线统一在主仓 `.github/workflows/`，CI 套件集中区为 `ci/suites/tests-linux/`；PR 时自动执行：
 
 1. CMake 构建（含 `enable_testing()`）
 2. CTest 全部测试
