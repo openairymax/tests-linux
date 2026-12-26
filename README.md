@@ -71,7 +71,7 @@ now centralized in the management repository under `ci/suites/tests-linux/`
 
 ## Development Guide
 
-- **Branch**: `feature/official-hubs-01` (the management repo stays on `main`).
+- **Branch**: `main` (the management repo stays on `main`).
 - **DCO**: every commit must be `Signed-off-by` (`git commit -s`).
 - **Commit prefix**: `tests-linux:`.
 - **Code style**: Python — PEP 8 (`ruff`); shell — `shellcheck`; C test code — tab-8, 80 cols.

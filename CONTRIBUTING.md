@@ -128,8 +128,8 @@ Signed-off-by: Your Name <your.email@example.com>
 
 ## 6. 分支策略
 
-- **开发分支**：`feature/official-hubs-01`
-- PR 目标分支：`feature/official-hubs-01`
+- **开发分支**：`main`
+- PR 目标分支：`main`
 
 ## 7. CI 集成
 
@@ -144,7 +144,7 @@ CI 流水线统一在主仓 `.github/workflows/`，CI 套件集中区为 `ci/sui
 
 ## 8. 审查流程
 
-1. 向 `feature/official-hubs-01` 提交 PR
+1. 向 `main` 提交 PR
 2. CI 运行：SSoT 校验 + CMake 构建 + CTest
 3. 至少一名维护者审批
 4. Squash-merge
